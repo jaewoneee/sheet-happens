@@ -126,5 +126,15 @@
   const help = $('help');
   $('helpMenu').onclick = () => (help.hidden = !help.hidden);
 
+  // 아바타 이니셜 — 눌러서 바꾸고 브라우저에 기억
+  const avatar = $('avatar');
+  avatar.textContent = localStorage.getItem('q4.avatar') || 'J';
+  avatar.onclick = () => {
+    const v = (prompt('이니셜 (1~2글자)', avatar.textContent) || '').trim().slice(0, 2);
+    if (!v) return;
+    avatar.textContent = v.toUpperCase();
+    localStorage.setItem('q4.avatar', avatar.textContent);
+  };
+
   show('mines');
 })();

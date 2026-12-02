@@ -17,7 +17,8 @@ body {
 .menu { display: flex; gap: 2px; margin-top: 1px; }
 .menu span { padding: 3px 7px; border-radius: 3px; cursor: default; color: #30363d; }
 .menu span:hover { background: #e9ecf0; }
-.top-right { margin-left: auto; color: #6b7280; font-size: 12px; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 14px; color: #6b7280; font-size: 12px; }
+.avatar { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #4a6fa5; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 32px; text-align: center; padding: 0; cursor: pointer; }
 
 .toolbar { display: flex; align-items: center; gap: 2px; margin: 4px 10px 6px; padding: 3px 8px; background: #edf0f4; border-radius: 6px; color: #3d444d; white-space: nowrap; overflow: hidden; }
 .tb { padding: 3px 7px; border-radius: 3px; cursor: default; }
