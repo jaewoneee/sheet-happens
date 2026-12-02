@@ -5,15 +5,17 @@ Q4.sheets.mines = function () {
   const LV = { 초급: [9, 9, 10], 중급: [16, 16, 40], 고급: [30, 16, 99] };
   const LVC = { 초급: 1, 중급: 2, 고급: 3 };
 
-  const g = createGrid({ rows: 40, cols: 34, width: 32, widths: { 0: 72 } });
-  for (let y = 0; y < MAXH; y++) g.trs[OY + y].classList.add('mrow');
+  const g = createGrid({ rows: 40, cols: 34, width: 40, widths: { 0: 80, 1: 52, 2: 52, 3: 52, 4: 52 } }); // B~E 는 버튼이 들어가서 조금 넓게
+
+  // 집계표 머리글용 지점 이름 (행 수만큼 앞에서부터 쓴다)
+  const BRANCHES = ['강남점', '서초점', '송파점', '마포점', '영등포점', '성수점', '분당점', '수원점', '일산점', '인천점', '대전점', '대구점', '부산점', '울산점', '광주점', '제주점'];
 
   let level, W, H, M, mine, cnt, open, flag, first, over, playing, opened;
-  const clock = makeClock((s) => set(g.cell(0, 9), String(s), 'num'));
+  const clock = makeClock((s) => set(g.cell(0, 11), String(s), 'num'));
 
   set(g.cell(0, 0), '난이도', 'b');
-  set(g.cell(0, 5), '잔여', 'b');
-  set(g.cell(0, 8), '경과', 'b');
+  set(g.cell(0, 7), '잔여', 'b');
+  set(g.cell(0, 10), '경과', 'b');
 
   const idx = (x, y) => y * W + x;
   const nb = (x, y, fn) => {
@@ -23,34 +25,56 @@ Q4.sheets.mines = function () {
       if (a >= 0 && a < W && b >= 0 && b < H) fn(a, b);
     }
   };
-  const status = (t) => set(g.cell(0, 11), t, 'st');
+  const status = (t) => set(g.cell(0, 13), t, 'st');
   const remain = () => {
     let f = 0;
     flag.forEach((v) => (f += v));
-    set(g.cell(0, 6), String(M - f), 'num');
+    set(g.cell(0, 8), String(M - f), 'num');
   };
 
   function draw(x, y) {
     const i = idx(x, y), td = g.cell(OY + y, OX + x);
     if (open[i]) {
-      if (mine[i]) return set(td, '#REF!', 'ms-boom');
+      if (mine[i]) return set(td, '#REF!', 'ms-err ms-boom');
       const n = cnt[i];
       const range = `${colName(OX + Math.max(0, x - 1))}${OY + Math.max(0, y - 1) + 1}:${colName(OX + Math.min(W - 1, x + 1))}${OY + Math.min(H - 1, y + 1) + 1}`;
-      return set(td, n ? String(n) : '', 'ms-o' + (n ? ' n' + n : ''), `=COUNTIF(${range},"●")`);
+      // 0 은 회계 서식처럼 '-' 로 적는다
+      return set(td, n ? String(n) : '-', 'ms-o' + (n ? '' : ' muted'), `=SUMPRODUCT(--ISERROR(${range}))`);
     }
-    if (flag[i]) return set(td, '#N/A', 'ms-h ms-flag' + (over && !mine[i] ? ' wrong' : ''));
-    if (over && mine[i]) return set(td, '●', 'ms-h');
+    if (flag[i]) return set(td, '#N/A', 'ms-h ms-err' + (over && !mine[i] ? ' wrong' : ''));
+    if (over && mine[i]) return set(td, '#REF!', 'ms-h ms-err');
     set(td, '', 'ms-h');
   }
-  const drawAll = () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) draw(x, y); };
 
-  const restartBtn = (lost) => set(g.cell(1, 0), '새 게임', 'link' + (lost ? ' alert' : ''));
+  // 합계 행·열 — 연 칸의 숫자를 실제로 더한다
+  function sums() {
+    const L = colName, sumC = OX + W, sumR = OY + H;
+    const row = new Array(H).fill(0), col = new Array(W).fill(0);
+    let all = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = idx(x, y);
+      if (!open[i] || mine[i]) continue;
+      row[y] += cnt[i]; col[x] += cnt[i]; all += cnt[i];
+    }
+    for (let y = 0; y < H; y++) set(g.cell(OY + y, sumC), String(row[y]), 'num tot', `=SUM(${L(OX)}${OY + y + 1}:${L(OX + W - 1)}${OY + y + 1})`);
+    for (let x = 0; x < W; x++) set(g.cell(sumR, OX + x), String(col[x]), 'num tot', `=SUM(${L(OX + x)}${OY + 1}:${L(OX + x)}${OY + H})`);
+    set(g.cell(sumR, sumC), String(all), 'num tot', `=SUM(${L(OX)}${OY + 1}:${L(OX + W - 1)}${OY + H})`);
+  }
+  const drawAll = () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) draw(x, y); sums(); };
+
+  const restartBtn = (lost) => set(g.cell(0, 4), '새 게임', 'link ov' + (lost ? ' alert' : ''));
 
   function reset(lv) {
     level = lv;
     [W, H, M] = LV[lv];
     restartBtn(false);
-    for (let y = 0; y < MAXH; y++) for (let x = 0; x < MAXW; x++) set(g.cell(OY + y, OX + x), '');
+    for (let r = OY - 1; r <= OY + MAXH; r++) for (let c = 0; c <= OX + MAXW; c++) set(g.cell(r, c), '');
+    // 집계표 머리글: 지점(행) × 일자(열) + 합계
+    set(g.cell(OY - 1, 0), '지점 \\ 일자', 'hdr');
+    for (let x = 0; x < W; x++) set(g.cell(OY - 1, OX + x), x + 1 + '일', 'hdr num');
+    set(g.cell(OY - 1, OX + W), '합계', 'hdr num');
+    for (let y = 0; y < H; y++) set(g.cell(OY + y, 0), BRANCHES[y]);
+    set(g.cell(OY + H, 0), '합계', 'tot');
     mine = new Uint8Array(W * H); cnt = new Uint8Array(W * H);
     open = new Uint8Array(W * H); flag = new Uint8Array(W * H);
     first = true; over = false; playing = false; opened = 0;
@@ -96,6 +120,7 @@ Q4.sheets.mines = function () {
       if (cnt[i] === 0) nb(a, b, (p, q) => { if (!open[idx(p, q)]) stack.push([p, q]); });
     }
     if (!over && opened === W * H - M) finish(true);
+    if (!over) sums();
   }
 
   function act(x, y) {
@@ -136,8 +161,11 @@ Q4.sheets.mines = function () {
   return {
     grid: g,
     onClick(r, c) {
-      if (r === 0) { for (const k in LV) if (LVC[k] === c) reset(k); return; }
-      if (r === 1 && c === 0) return reset(level);
+      if (r === 0) {
+        for (const k in LV) if (LVC[k] === c) reset(k);
+        if (c === 4) reset(level);
+        return;
+      }
       const p = at(r, c);
       if (p) act(...p);
     },

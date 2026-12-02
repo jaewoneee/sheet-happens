@@ -61,15 +61,13 @@ td.tot { background: #f6f8fa; font-weight: 700; }
 td.pos { color: #1a7f37; }
 td.neg { color: #c62828; }
 
-/* 지뢰찾기 */
-.grid tr.mrow td { height: 24px; }
-td.ms-h, td.ms-o { padding: 0; text-align: center; }
-td.ms-h { background: #edf0f4; }
-td.ms-flag { color: #b42318; font-size: 10px; font-weight: 600; }
-td.ms-flag.wrong { text-decoration: line-through; }
-td.ms-boom { padding: 0; text-align: center; background: #fde2e1; color: #b42318; font-size: 10px; font-weight: 700; }
-td.n1 { color: #1f5fbf; } td.n2 { color: #1a7f37; } td.n3 { color: #c62828; } td.n4 { color: #4b2a9b; }
-td.n5 { color: #8a3b12; } td.n6 { color: #0e7490; } td.n7 { color: #111; }     td.n8 { color: #6b7280; }
+/* 지뢰찾기 — 매출 집계표처럼: 안 연 칸은 옅은 음영(미입력), 연 칸은 오른쪽 정렬 숫자 */
+td.ms-h, td.ms-o { text-align: right; padding: 0 5px; }
+td.ms-h { background: #f4f6f9; }
+td.ms-err { padding: 0 3px; font-size: 11px; color: #57606a; }
+td.ms-err.wrong { text-decoration: line-through; }
+td.ms-boom { background: #fde2e1; color: #b42318; }
+td.ov { overflow: visible; position: relative; } /* 옆 칸 배경 위로 글자가 넘쳐 보이게 */
 
 /* 스도쿠 */
 td.sd { text-align: right; padding: 0 6px; }
