@@ -19,7 +19,7 @@ Q4.sheets.typing = function (api) {
     widths: { 0: 56, 1: 330, 2: 330, 3: 64, 4: 64, 5: 64, 6: 56, 7: 56, 8: 56, 9: 48, 10: 56 },
   });
   set(g.cell(0, 0), '수식검증', 'b');
-  set(g.cell(0, 1), '▶ 시작 (입력줄에서 Enter)', 'link');
+  set(g.cell(0, 1), '시작 (입력줄에서 Enter)', 'link');
   set(g.cell(0, 3), '남은시간', 'b');
   set(g.cell(0, 5), '타수/분', 'b');
   set(g.cell(0, 7), '정확도', 'b');

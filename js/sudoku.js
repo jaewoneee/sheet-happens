@@ -5,24 +5,32 @@ Q4.sheets.sudoku = function () {
   const LV = { 쉬움: 36, 보통: 46, 어려움: 54 }; // 비우는 칸 수
   const LVC = { 쉬움: 1, 보통: 2, 어려움: 3 };
 
-  const g = createGrid({ rows: 40, cols: 20, width: 46, widths: { 0: 72 } });
-  for (let y = 0; y < 9; y++) g.trs[OY + y].classList.add('srow');
+  const SUM_R = OY + 9, SUM_C = OX + 9; // 합계 행·열
+  const g = createGrid({ rows: 40, cols: 20, width: 64, widths: { 0: 80 } });
 
-  // 3×3 굵은 테두리 (인라인 스타일이라 클래스를 바꿔도 남는다)
-  const B = '2px solid #5b6472';
+  // 3×3 구분선 — 표의 그룹 구분처럼 보이는 얇은 진한 선 (인라인이라 클래스 바꿔도 남음)
+  const B = '1px solid #9aa3ae';
   for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
     const td = g.cell(OY + y, OX + x);
     if (x % 3 === 2) td.style.borderRight = B;
     if (y % 3 === 2) td.style.borderBottom = B;
   }
-  for (let y = 0; y < 9; y++) g.cell(OY + y, OX - 1).style.borderRight = B;
-  for (let x = 0; x < 9; x++) g.cell(OY - 1, OX + x).style.borderBottom = B;
+
+  // 재고표 머리글
+  const WAREHOUSES = ['서울1센터', '서울2센터', '경기센터', '인천센터', '대전센터', '대구센터', '부산센터', '광주센터', '제주센터'];
+  set(g.cell(OY - 1, 0), '창고 \\ 품목', 'hdr');
+  for (let x = 0; x < 9; x++) set(g.cell(OY - 1, OX + x), 'P-' + (101 + x), 'hdr num');
+  set(g.cell(OY - 1, SUM_C), '합계', 'hdr num');
+  WAREHOUSES.forEach((w, y) => set(g.cell(OY + y, 0), w));
+  set(g.cell(SUM_R, 0), '합계', 'tot');
 
   set(g.cell(0, 0), '난이도', 'b');
-  set(g.cell(0, 5), '빈칸', 'b');
-  set(g.cell(0, 7), '경과', 'b');
-  const clock = makeClock((s) => set(g.cell(0, 8), mmss(s), 'num'));
-  const status = (t) => set(g.cell(0, 10), t, 'st');
+  set(g.cell(0, 4), '새 게임', 'link');
+  set(g.cell(0, 5), '초기화', 'link');
+  set(g.cell(0, 7), '빈칸', 'b');
+  set(g.cell(0, 9), '경과', 'b');
+  const clock = makeClock((s) => set(g.cell(0, 10), mmss(s), 'num'));
+  const status = (t) => set(g.cell(0, 12), t, 'st');
 
   // ── 생성기 ──
   function ok(b, i, v) {
@@ -74,8 +82,6 @@ Q4.sheets.sudoku = function () {
 
   let level, sol, given, cur, playing = false, done = false, selV = 0;
 
-  set(g.cell(1, 0), '↻ 새 게임', 'link');
-  set(g.cell(2, 0), '⟲ 초기화', 'link');
 
   // 내가 입력한 숫자만 지운다 (주어진 숫자·경과 시간은 그대로)
   function clearInputs() {
@@ -116,7 +122,18 @@ Q4.sheets.sudoku = function () {
       else if (selV && v === selV) cls += ' same';
       set(g.cell(OY + ((i / 9) | 0), OX + (i % 9)), v ? String(v) : '', cls);
     }
-    set(g.cell(0, 6), String(cur.filter((v) => !v).length), 'num');
+    // 합계 행·열 (실제 계산)
+    const L = Q4.colName;
+    let all = 0;
+    for (let k = 0; k < 9; k++) {
+      let rs = 0, cs = 0;
+      for (let j = 0; j < 9; j++) { rs += cur[k * 9 + j]; cs += cur[j * 9 + k]; }
+      all += rs;
+      set(g.cell(OY + k, SUM_C), String(rs), 'num tot', `=SUM(${L(OX)}${OY + k + 1}:${L(OX + 8)}${OY + k + 1})`);
+      set(g.cell(SUM_R, OX + k), String(cs), 'num tot', `=SUM(${L(OX + k)}${OY + 1}:${L(OX + k)}${OY + 9})`);
+    }
+    set(g.cell(SUM_R, SUM_C), String(all), 'num tot', `=SUM(${L(OX)}${OY + 1}:${L(OX + 8)}${OY + 9})`);
+    set(g.cell(0, 8), String(cur.filter((v) => !v).length), 'num');
   }
 
   function reset(lv) {
@@ -157,9 +174,10 @@ Q4.sheets.sudoku = function () {
   return {
     grid: g,
     onClick(r, c) {
-      if (r === 0) for (const k in LV) if (LVC[k] === c) reset(k);
-      if (c === 0 && r === 1) reset(level);
-      if (c === 0 && r === 2) clearInputs();
+      if (r !== 0) return;
+      for (const k in LV) if (LVC[k] === c) reset(k);
+      if (c === 4) reset(level);
+      if (c === 5) clearInputs();
     },
     onSelect(r, c) {
       const i = at(r, c);

@@ -44,7 +44,7 @@ Q4.sheets.mines = function () {
   }
   const drawAll = () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) draw(x, y); };
 
-  const restartBtn = (lost) => set(g.cell(1, 0), '↻ 새 게임', 'link' + (lost ? ' alert' : ''));
+  const restartBtn = (lost) => set(g.cell(1, 0), '새 게임', 'link' + (lost ? ' alert' : ''));
 
   function reset(lv) {
     level = lv;

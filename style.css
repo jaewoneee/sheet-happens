@@ -72,12 +72,10 @@ td.n1 { color: #1f5fbf; } td.n2 { color: #1a7f37; } td.n3 { color: #c62828; } td
 td.n5 { color: #8a3b12; } td.n6 { color: #0e7490; } td.n7 { color: #111; }     td.n8 { color: #6b7280; }
 
 /* 스도쿠 */
-.grid tr.srow td { height: 34px; }
-td.sd { padding: 0; text-align: center; font-size: 15px; }
-td.given { font-weight: 700; }
-td.input { color: #2f5fa3; }
+td.sd { text-align: right; padding: 0 6px; }
+td.input { color: #1f4fbf; }
 td.same { background: #eef3fb; }
-td.bad { color: #c62828; background: #fff1f0; }
+td.bad { color: #c62828; }
 
 /* 수식 타자 */
 td.target { background: #fffbe6; font-weight: 600; font-family: Consolas, "SF Mono", Menlo, monospace; }
