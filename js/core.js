@@ -45,25 +45,34 @@
       return w;
     };
     let total = addCol(46);
-    for (let c = 0; c < cols; c++) total += addCol(widths[c] ?? width);
-    table.style.width = total + 'px';
     table.appendChild(cg);
 
     const hr = table.createTHead().insertRow();
     const corner = document.createElement('th');
     corner.className = 'corner';
     hr.appendChild(corner);
-    const colHeads = [];
-    for (let c = 0; c < cols; c++) {
+    const tbody = table.createTBody();
+    const cells = [], colHeads = [], rowHeads = [], trs = [];
+    const g = { el, rows: 0, cols: 0, cells, colHeads, rowHeads, trs, cell: (r, c) => cells[r] && cells[r][c] };
+
+    const newCell = (tr, r, c) => {
+      const td = tr.insertCell();
+      td.dataset.r = r;
+      td.dataset.c = c;
+      return td;
+    };
+    function addColumn() {
+      const c = g.cols++;
+      total += addCol(widths[c] ?? width);
+      table.style.width = total + 'px';
       const th = document.createElement('th');
       th.textContent = Q4.colName(c);
       hr.appendChild(th);
       colHeads.push(th);
+      for (let r = 0; r < g.rows; r++) cells[r].push(newCell(trs[r], r, c));
     }
-
-    const tbody = table.createTBody();
-    const cells = [], rowHeads = [], trs = [];
-    for (let r = 0; r < rows; r++) {
+    function addRow() {
+      const r = g.rows++;
       const tr = tbody.insertRow();
       const th = document.createElement('th');
       th.textContent = r + 1;
@@ -71,16 +80,21 @@
       rowHeads.push(th);
       trs.push(tr);
       const row = [];
-      for (let c = 0; c < cols; c++) {
-        const td = tr.insertCell();
-        td.dataset.r = r;
-        td.dataset.c = c;
-        row.push(td);
-      }
+      for (let c = 0; c < g.cols; c++) row.push(newCell(tr, r, c));
       cells.push(row);
     }
+
+    for (let r = 0; r < rows; r++) addRow();
+    for (let c = 0; c < cols; c++) addColumn();
+    table.style.width = total + 'px';
     el.appendChild(table);
-    return { el, rows, cols, cells, colHeads, rowHeads, trs, cell: (r, c) => cells[r] && cells[r][c] };
+
+    // 보이는 영역 끝까지 열·행을 채운다 (여유 한 칸 더)
+    g.fill = function (w, h) {
+      while (total < w + 100) addColumn();
+      while (table.offsetHeight < h + 30) addRow();
+    };
+    return g;
   };
 
   // 멈췄다 이어 가는 초 단위 시계

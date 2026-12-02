@@ -79,9 +79,13 @@
     input.classList.remove('wrong');
     if (sh.game.formulaInput) { input.value = ''; input.focus(); }
     else input.blur();
+    fit();
     select(sh.sel.r, sh.sel.c);
     sh.game.onShow && sh.game.onShow();
   }
+
+  const fit = () => cur().game.grid.fill(main.clientWidth, main.clientHeight);
+  window.addEventListener('resize', fit);
 
   const MOVES = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
