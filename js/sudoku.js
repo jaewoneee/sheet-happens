@@ -72,7 +72,25 @@ Q4.sheets.sudoku = function () {
     return [b, solution];
   }
 
-  let sol, given, cur, playing = false, done = false, selV = 0;
+  let level, sol, given, cur, playing = false, done = false, selV = 0;
+
+  set(g.cell(1, 0), '↻ 새 게임', 'link');
+  set(g.cell(2, 0), '⟲ 초기화', 'link');
+
+  // 내가 입력한 숫자만 지운다 (주어진 숫자·경과 시간은 그대로)
+  function clearInputs() {
+    if (!cur.some((v, i) => v && !given[i])) return;
+    if (!confirm('입력한 숫자를 모두 지울까요?')) return;
+    cur = cur.map((v, i) => (given[i] ? v : 0));
+    selV = 0;
+    if (done) {
+      done = false;
+      playing = true;
+      clock.start();
+      status('진행');
+    }
+    drawAll();
+  }
 
   function conflicts() {
     const s = new Set();
@@ -102,6 +120,7 @@ Q4.sheets.sudoku = function () {
   }
 
   function reset(lv) {
+    level = lv;
     const [p, s] = generate(LV[lv]);
     sol = s; cur = p.slice(); given = p.map((v) => v > 0);
     done = false; playing = true;
@@ -139,6 +158,8 @@ Q4.sheets.sudoku = function () {
     grid: g,
     onClick(r, c) {
       if (r === 0) for (const k in LV) if (LVC[k] === c) reset(k);
+      if (c === 0 && r === 1) reset(level);
+      if (c === 0 && r === 2) clearInputs();
     },
     onSelect(r, c) {
       const i = at(r, c);
