@@ -8,7 +8,7 @@ Q4.sheets.mines = function () {
   const g = createGrid({ rows: 40, cols: 34, width: 32, widths: { 0: 72 } });
   for (let y = 0; y < MAXH; y++) g.trs[OY + y].classList.add('mrow');
 
-  let W, H, M, mine, cnt, open, flag, first, over, playing, opened;
+  let level, W, H, M, mine, cnt, open, flag, first, over, playing, opened;
   const clock = makeClock((s) => set(g.cell(0, 9), String(s), 'num'));
 
   set(g.cell(0, 0), '난이도', 'b');
@@ -44,8 +44,12 @@ Q4.sheets.mines = function () {
   }
   const drawAll = () => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) draw(x, y); };
 
+  const restartBtn = (lost) => set(g.cell(1, 0), '↻ 새 게임', 'link' + (lost ? ' alert' : ''));
+
   function reset(lv) {
+    level = lv;
     [W, H, M] = LV[lv];
+    restartBtn(false);
     for (let y = 0; y < MAXH; y++) for (let x = 0; x < MAXW; x++) set(g.cell(OY + y, OX + x), '');
     mine = new Uint8Array(W * H); cnt = new Uint8Array(W * H);
     open = new Uint8Array(W * H); flag = new Uint8Array(W * H);
@@ -76,6 +80,7 @@ Q4.sheets.mines = function () {
     if (won) { for (let i = 0; i < W * H; i++) if (mine[i]) flag[i] = 1; remain(); }
     drawAll();
     status(won ? '완료' : '실패');
+    restartBtn(!won);
   }
 
   function reveal(x, y) {
@@ -132,6 +137,7 @@ Q4.sheets.mines = function () {
     grid: g,
     onClick(r, c) {
       if (r === 0) { for (const k in LV) if (LVC[k] === c) reset(k); return; }
+      if (r === 1 && c === 0) return reset(level);
       const p = at(r, c);
       if (p) act(...p);
     },
@@ -140,6 +146,7 @@ Q4.sheets.mines = function () {
       if (p) toggle(...p);
     },
     onKey(e, r, c) {
+      if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') { reset(level); return true; }
       const p = at(r, c);
       if (!p) return false;
       if (e.key === 'Enter' || e.key === ' ') { act(...p); return true; }

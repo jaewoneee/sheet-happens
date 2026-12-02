@@ -55,6 +55,7 @@ td.muted, .muted { color: #8b949e; }
 td.link { color: #2f5fa3; text-decoration: underline; cursor: pointer; }
 td.link.on { color: #1d3a66; font-weight: 700; text-decoration: none; background: #e8eef7; }
 td.st { color: #57606a; }
+td.link.alert { color: #fff; background: #c62828; font-weight: 700; text-decoration: none; }
 td.hdr { background: #f0f2f5; font-weight: 600; border-bottom-color: #b8bec7; }
 td.tot { background: #f6f8fa; font-weight: 700; }
 td.pos { color: #1a7f37; }
