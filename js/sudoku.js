@@ -81,46 +81,36 @@ Q4.sheets.sudoku = function () {
   }
 
   let level, sol, given, cur, playing = false, done = false, selV = 0;
+  // 메모(후보 숫자): 칸마다 비트마스크. memoAt = 지금 메모 입력 중인 칸 (쉼표로 시작)
+  let notes = new Uint16Array(81), memoAt = -1;
+  const noteText = (m) => { const t = []; for (let d = 1; d <= 9; d++) if (m & (1 << d)) t.push(d); return t.join(','); };
 
 
   // 내가 입력한 숫자만 지운다 (주어진 숫자·경과 시간은 그대로)
   function clearInputs() {
-    if (!cur.some((v, i) => v && !given[i])) return;
+    if (!cur.some((v, i) => v && !given[i]) && !notes.some((m) => m)) return;
     if (!confirm('입력한 숫자를 모두 지울까요?')) return;
     cur = cur.map((v, i) => (given[i] ? v : 0));
+    notes.fill(0); memoAt = -1;
     selV = 0;
     if (done) {
       done = false;
       playing = true;
       clock.start();
-      status('진행');
     }
+    status('진행');
     drawAll();
   }
 
-  function conflicts() {
-    const s = new Set();
-    for (let i = 0; i < 81; i++) {
-      const v = cur[i];
-      if (!v) continue;
-      const r = (i / 9) | 0, c = i % 9;
-      for (let j = 0; j < 81; j++) {
-        if (j === i || cur[j] !== v) continue;
-        const r2 = (j / 9) | 0, c2 = j % 9;
-        if (r === r2 || c === c2 || (((r / 3) | 0) === ((r2 / 3) | 0) && ((c / 3) | 0) === ((c2 / 3) | 0))) { s.add(i); break; }
-      }
-    }
-    return s;
-  }
-
   function drawAll() {
-    const bad = conflicts();
     for (let i = 0; i < 81; i++) {
       const v = cur[i];
       let cls = given[i] ? 'sd given' : v ? 'sd input' : 'sd';
-      if (v && !given[i] && bad.has(i)) cls += ' bad';
-      else if (selV && v === selV) cls += ' same';
-      set(g.cell(OY + ((i / 9) | 0), OX + (i % 9)), v ? String(v) : '', cls);
+      if (selV && v === selV) cls += ' same';
+      const td = g.cell(OY + ((i / 9) | 0), OX + (i % 9));
+      // 메모는 텍스트 칸처럼 왼쪽 정렬 작은 글씨 「1,3,7」 (8개 이상이면 더 작게)
+      if (!v && (notes[i] || memoAt === i)) set(td, noteText(notes[i]), 'sd memo' + (noteText(notes[i]).length > 13 ? ' tiny' : ''));
+      else set(td, v ? String(v) : '', cls);
     }
     // 합계 행·열 (실제 계산)
     const L = Q4.colName;
@@ -140,6 +130,7 @@ Q4.sheets.sudoku = function () {
     level = lv;
     const [p, s] = generate(LV[lv]);
     sol = s; cur = p.slice(); given = p.map((v) => v > 0);
+    notes.fill(0); memoAt = -1;
     done = false; playing = true;
     for (const k in LV) set(g.cell(0, LVC[k]), k, 'link' + (k === lv ? ' on' : ''));
     clock.reset();
@@ -158,13 +149,32 @@ Q4.sheets.sudoku = function () {
     if (i < 0) return false;
     if (given[i] || done) return true;
     cur[i] = v;
+    notes[i] = 0; memoAt = -1;
     selV = v;
     drawAll();
     if (cur.every((x, k) => x === sol[k])) {
       done = true; playing = false;
       clock.stop();
       status('완료');
+    } else {
+      // 넣는 즉시 정오답을 알려 주지 않는다 — 칸을 다 채웠는데 틀렸을 때만 알린다
+      status(cur.every((x) => x) ? '불일치' : '진행');
     }
+    return true;
+  }
+
+  // 메모 입력: 숫자 사이에 쉼표를 치듯 — 1 , 3 , 7 → 「1,3,7」. 쉼표를 누른 칸에서 숫자는 후보를 넣었다 뺐다 한다
+  function memoKey(e, i) {
+    if (e.key === ',') {
+      if (i < 0 || given[i] || done) return i >= 0;
+      if (cur[i]) { notes[i] = 1 << cur[i]; cur[i] = 0; selV = 0; status('진행'); } // 방금 넣은 숫자가 첫 후보
+      memoAt = i;
+    } else if (memoAt !== i || i < 0) return false;
+    else if (/^[1-9]$/.test(e.key)) notes[i] ^= 1 << +e.key;
+    else if (e.key === 'Backspace' || e.key === 'Delete') notes[i] = 0;
+    else if (e.key === 'Enter') memoAt = -1;
+    else return false;
+    drawAll();
     return true;
   }
 
@@ -181,10 +191,12 @@ Q4.sheets.sudoku = function () {
     },
     onSelect(r, c) {
       const i = at(r, c);
+      if (i !== memoAt) memoAt = -1;
       selV = i >= 0 ? cur[i] : 0;
       drawAll();
     },
     onKey(e, r, c) {
+      if (memoKey(e, at(r, c))) return true;
       if (/^[1-9]$/.test(e.key)) return input(r, c, +e.key);
       if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') return input(r, c, 0);
       return false;

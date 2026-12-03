@@ -140,5 +140,31 @@
     localStorage.setItem('q4.avatar', avatar.textContent);
   };
 
+  // 테마색 — 문서 아이콘을 누르면 팔레트. 고른 색은 브라우저에 기억
+  const THEMES = ['#4a6fa5', '#217346', '#0f9d58', '#0e7490', '#5b5fc7', '#7b4fa3', '#b7472a', '#c2410c', '#b8860b', '#57606a'];
+  const palette = $('palette'), favicon = $('favicon');
+  function setTheme(color) {
+    document.documentElement.style.setProperty('--accent', color);
+    favicon.href = 'data:image/svg+xml,' + encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='1' width='14' height='14' rx='2' fill='${color}'/><path d='M1 6h14M1 10h14M6 1v14' stroke='#fff' stroke-width='1'/></svg>`);
+    for (const b of palette.children) b.classList.toggle('on', b.dataset.color === color);
+    localStorage.setItem('q4.theme', color);
+  }
+  for (const color of THEMES) {
+    const b = document.createElement('button');
+    b.tabIndex = -1;
+    b.dataset.color = color;
+    b.style.background = color;
+    b.onclick = () => { setTheme(color); palette.hidden = true; };
+    palette.appendChild(b);
+  }
+  $('docIcon').addEventListener('click', (e) => { e.stopPropagation(); palette.hidden = !palette.hidden; });
+  document.addEventListener('mousedown', (e) => {
+    if (!palette.hidden && !palette.contains(e.target) && !e.target.closest('#docIcon')) palette.hidden = true;
+  });
+  document.addEventListener('keydown', () => (palette.hidden = true)); // 보스 키 포함, 키를 누르면 닫는다
+  const saved = localStorage.getItem('q4.theme');
+  setTheme(THEMES.includes(saved) ? saved : THEMES[0]);
+
   show('mines');
 })();
