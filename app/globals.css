@@ -63,6 +63,7 @@ body {
 .grid th.corner { left: 0; z-index: 3; }
 .grid th.hl { background: var(--accent-mid); color: var(--accent-ink); font-weight: 600; }
 .grid td { height: 22px; padding: 0 4px; background: #fff; border-right: 1px solid #e6e8ec; border-bottom: 1px solid #e6e8ec; white-space: nowrap; overflow: hidden; cursor: cell; }
+.range-box { position: absolute; pointer-events: none; border: 1px solid var(--accent-line); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .grid td.sel { outline: 2px solid var(--accent-line); outline-offset: -2px; }
 
 td.b { font-weight: 600; }
@@ -83,6 +84,10 @@ td.ms-h, td.ms-o { text-align: right; padding: 0 5px; }
 td.ms-h { background: #f4f6f9; }
 td.ms-err { padding: 0 3px; font-size: 11px; color: #57606a; }
 td.ms-err.wrong { text-decoration: line-through; }
+td.ms-win { color: #188038; font-weight: 700; white-space: nowrap; }
+td.ms-lose { color: #c62828; font-weight: 700; white-space: nowrap; }
+td.ms-time { padding: 0 1px; } /* 40px 칸에 MM:SS 가 잘리지 않게 */
+td.ms-long { font-size: 10px; letter-spacing: -0.5px; } /* HH:MM:SS 도 같은 칸에 */
 td.ms-boom { background: #fde2e1; color: #b42318; }
 td.ov { overflow: visible; position: relative; } /* 옆 칸 배경 위로 글자가 넘쳐 보이게 */
 

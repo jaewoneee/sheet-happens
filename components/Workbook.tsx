@@ -9,6 +9,7 @@ import {
   Strikethrough, TableCellsMerge, Undo2, WrapText,
 } from 'lucide-react';
 import { Q4 } from '@/lib/core';
+import { readClipboard } from '@/lib/paste';
 import { report } from '@/lib/games/report';
 import { mines } from '@/lib/games/mines';
 import { sudoku } from '@/lib/games/sudoku';
@@ -41,12 +42,20 @@ export default function Workbook() {
   const paletteRef = useRef<HTMLDivElement>(null);
   const docIconRef = useRef<SVGSVGElement>(null);
   const showRef = useRef<(id: SheetId) => void>(() => {});
+  const undoRef = useRef(() => {});
+  const redoRef = useRef(() => {});
 
   // ── 시트 조작 ──
   useEffect(() => {
     const main = mainRef.current!, input = inputRef.current!, nameBox = nameBoxRef.current!, sum = sumRef.current!;
-    const sheets = {} as Record<SheetId, { game: any; sel: { r: number; c: number } }>;
+    type Pos = { r: number; c: number };
+    // sel = 선택(기준) 칸, end = 드래그·Shift 로 넓힌 범위의 반대쪽 끝, box = 범위 표시 상자, hl = 강조된 머리글
+    const sheets = {} as Record<SheetId, { game: any; sel: Pos; end: Pos | null; box: HTMLElement; hl: HTMLElement[] }>;
+    const NUM = /^[-+]?[\d,]+(\.\d+)?%?$/;
+    const fmt = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+    let drag = false;
     let current: SheetId | null = null, lastGame: SheetId = 'mines';
+    let editing = false; // 자유 입력 시트: 칸을 고른 뒤 글자를 치기 시작했는지
     const cur = () => sheets[current!];
     const ac = new AbortController();
     const on = { signal: ac.signal };
@@ -57,7 +66,49 @@ export default function Workbook() {
       nameBox.textContent = Q4.ref(sh.sel.r, sh.sel.c);
       if (!sh.game.formulaInput) input.value = td.dataset.f ?? td.textContent;
       const t = td.textContent;
-      sum.textContent = /^[-+]?[\d,]+(\.\d+)?%?$/.test(t) ? '합계: ' + t : '';
+      sum.textContent = NUM.test(t) ? '합계: ' + t : '';
+      if (sh.end) paintRange();
+    }
+
+    const bounds = (sh: { sel: Pos; end: Pos | null }) => {
+      const e = sh.end ?? sh.sel;
+      return [Math.min(sh.sel.r, e.r), Math.min(sh.sel.c, e.c), Math.max(sh.sel.r, e.r), Math.max(sh.sel.c, e.c)];
+    };
+
+    // 머리글 강조 + 범위 상자 + 아래 상태줄(합계·평균·개수)
+    function paintRange() {
+      const sh = cur(), g = sh.game.grid;
+      for (const th of sh.hl) th.classList.remove('hl');
+      const [r1, c1, r2, c2] = bounds(sh);
+      sh.hl = [...g.rowHeads.slice(r1, r2 + 1), ...g.colHeads.slice(c1, c2 + 1)];
+      for (const th of sh.hl) th.classList.add('hl');
+      sh.box.hidden = !sh.end;
+      if (!sh.end) return;
+      const a = g.cell(r1, c1), b = g.cell(r2, c2);
+      sh.box.style.left = a.offsetLeft + 'px';
+      sh.box.style.top = a.offsetTop + 'px';
+      sh.box.style.width = b.offsetLeft + b.offsetWidth - a.offsetLeft + 'px';
+      sh.box.style.height = b.offsetTop + b.offsetHeight - a.offsetTop + 'px';
+      let total = 0, n = 0, count = 0;
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
+        const t = g.cell(r, c).textContent.trim();
+        if (!t) continue;
+        count++;
+        if (NUM.test(t)) { total += parseFloat(t.replace(/,/g, '')); n++; }
+      }
+      nameBox.textContent = `${Q4.ref(r1, c1)}:${Q4.ref(r2, c2)}`;
+      sum.textContent = n ? `합계: ${fmt(total)}　평균: ${fmt(total / n)}　개수: ${count}` : count ? `개수: ${count}` : '';
+    }
+
+    // 선택 칸은 그대로 두고 범위의 반대쪽 끝만 옮긴다 (드래그 · Shift+클릭 · Shift+방향키)
+    function extend(r: number, c: number) {
+      const sh = cur(), g = sh.game.grid;
+      r = Math.max(0, Math.min(g.rows - 1, r));
+      c = Math.max(0, Math.min(g.cols - 1, c));
+      sh.end = r === sh.sel.r && c === sh.sel.c ? null : { r, c };
+      g.cell(r, c).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      paintRange();
+      if (!sh.end) refresh();
     }
 
     function select(r: number, c: number) {
@@ -65,19 +116,70 @@ export default function Workbook() {
       r = Math.max(0, Math.min(g.rows - 1, r));
       c = Math.max(0, Math.min(g.cols - 1, c));
       g.cell(sh.sel.r, sh.sel.c).classList.remove('sel');
-      g.colHeads[sh.sel.c].classList.remove('hl');
-      g.rowHeads[sh.sel.r].classList.remove('hl');
       sh.sel = { r, c };
+      sh.end = null;
       const td = g.cell(r, c);
       td.classList.add('sel');
-      g.colHeads[c].classList.add('hl');
-      g.rowHeads[r].classList.add('hl');
+      paintRange();
       td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       sh.game.onSelect?.(r, c);
       refresh();
+      editing = false;
+      if (sh.game.editable) {
+        // 자유 입력 시트: 입력줄에 포커스를 두고 전체 선택 → 바로 치면 그 칸 내용이 바뀐다
+        input.focus({ preventScroll: true });
+        input.select();
+      }
     }
 
     const fit = () => cur().game.grid.fill(main.clientWidth, main.clientHeight);
+
+    // ── 되돌리기 (자유 입력 시트) ──────────────────────────────
+    // 한 단계 = 바뀌기 전 칸들의 모습(글자·서식) + 열 너비 + 그때의 선택. 칸은 바뀌기 직전에 touch 로 찍어 둔다.
+    type Snap = { text: string; cls: string; f: string | undefined; css: string };
+    type Step = { cells: Map<HTMLElement, Snap>; cols: Map<number, number>; sel: Pos; end: Pos | null };
+    const undoStack: Step[] = [], redoStack: Step[] = [];
+    const snap = (td: HTMLElement): Snap => ({
+      text: td.textContent ?? '', cls: td.className.replace(/\bsel\b/, '').trim(), f: td.dataset.f, css: td.style.cssText,
+    });
+    const newStep = (): Step => ({ cells: new Map(), cols: new Map(), sel: { ...cur().sel }, end: cur().end && { ...cur().end! } });
+    function begin() {
+      const st = newStep();
+      undoStack.push(st);
+      if (undoStack.length > 200) undoStack.shift();
+      redoStack.length = 0;
+      return st;
+    }
+    function touch(st: Step, r: number, c: number) {
+      const td = cur().game.grid.cell(r, c);
+      if (td && !st.cells.has(td)) st.cells.set(td, snap(td));
+    }
+    function touchCol(st: Step, c: number) {
+      const w = cur().game.grid.colWidth(c);
+      if (w != null && !st.cols.has(c)) st.cols.set(c, w);
+    }
+    // from 의 맨 위 단계를 되살리고, 지금 모습은 반대편(to)에 쌓는다
+    function travel(from: Step[], to: Step[]) {
+      const sh = cur();
+      if (!sh.game.editable) return;
+      const st = from.pop();
+      if (!st) return;
+      const g = sh.game.grid, back = newStep();
+      for (const [td, s] of st.cells) {
+        back.cells.set(td, snap(td));
+        Q4.set(td, s.text, s.cls, s.f ?? null);
+        td.style.cssText = s.css;
+      }
+      for (const [c, w] of st.cols) { back.cols.set(c, g.colWidth(c)); g.setColWidth(c, w); }
+      to.push(back);
+      select(st.sel.r, st.sel.c);
+      sh.end = st.end;
+      paintRange();
+    }
+    const undo = () => travel(undoStack, redoStack);
+    const redo = () => travel(redoStack, undoStack);
+    undoRef.current = undo;
+    redoRef.current = redo;
 
     function show(id: SheetId) {
       if (current === id) return;
@@ -91,7 +193,7 @@ export default function Workbook() {
       setActive(id);
       const sh = cur();
       sh.game.grid.el.hidden = false;
-      input.readOnly = !sh.game.formulaInput;
+      input.readOnly = !(sh.game.formulaInput || sh.game.editable);
       input.placeholder = sh.game.placeholder || '';
       input.classList.remove('wrong');
       if (sh.game.formulaInput) { input.value = ''; input.focus(); }
@@ -104,7 +206,11 @@ export default function Workbook() {
 
     for (const { id, make } of SHEETS) {
       const game = make({ input });
-      sheets[id] = { game, sel: { r: 0, c: 0 } };
+      const box = document.createElement('div');
+      box.className = 'range-box';
+      box.hidden = true;
+      game.grid.el.appendChild(box);
+      sheets[id] = { game, sel: { r: 0, c: 0 }, end: null, box, hl: [] };
       const el: HTMLElement = game.grid.el;
       el.hidden = true;
       main.appendChild(el);
@@ -113,15 +219,67 @@ export default function Workbook() {
         if (!td) return;
         e.preventDefault(); // 입력줄 포커스 유지 · 드래그 선택 방지
         const r = +td.dataset.r!, c = +td.dataset.c!;
+        drag = e.button === 0;
+        if (e.shiftKey && e.button === 0) return extend(r, c);
         select(r, c);
         if (e.button === 0) game.onClick?.(r, c, e);
         else if (e.button === 2) game.onContext?.(r, c, e);
         refresh();
       }, on);
+      el.addEventListener('mouseover', (e) => {
+        if (!drag || !(e.buttons & 1)) return;
+        const td = (e.target as HTMLElement).closest('td');
+        if (td) extend(+td.dataset.r!, +td.dataset.c!);
+      }, on);
       el.addEventListener('contextmenu', (e) => e.preventDefault(), on);
     }
+    window.addEventListener('mouseup', () => (drag = false), on);
+
+    // 범위를 복사하면 탭으로 구분한 표로 (엑셀에 그대로 붙는다)
+    document.addEventListener('copy', (e) => {
+      const sh = cur();
+      if (!sh.end || e.target === docNameRef.current) return;
+      const [r1, c1, r2, c2] = bounds(sh);
+      const rows = [];
+      for (let r = r1; r <= r2; r++) {
+        const row = [];
+        for (let c = c1; c <= c2; c++) row.push(sh.game.grid.cell(r, c).textContent);
+        rows.push(row.join('\t'));
+      }
+      e.clipboardData?.setData('text/plain', rows.join('\n'));
+      e.preventDefault();
+    }, on);
 
     window.addEventListener('resize', fit, on);
+
+    // 자유 입력 시트에 표를 붙여넣으면 선택 칸부터 글자·서식·열 너비·행 높이를 그대로 옮긴다
+    document.addEventListener('paste', (e) => {
+      const sh = cur();
+      if (!sh.game.editable || e.target === docNameRef.current) return;
+      const p = readClipboard(e.clipboardData);
+      if (!p) return;
+      e.preventDefault();
+      const g = sh.game.grid, { r: r0, c: c0 } = sh.sel;
+      const h = Math.min(p.cells.length, g.rows - r0);
+      let w = 0;
+      const st = begin();
+      // 위·왼쪽 테두리는 이웃 칸에 그려지므로 한 칸 바깥까지 찍어 둔다
+      for (let i = -1; i < h; i++) for (let j = -1; j < (p.cells[Math.max(i, 0)]?.length ?? 0); j++) touch(st, r0 + i, c0 + j);
+      p.colWidths.forEach((cw, j) => { if (cw) touchCol(st, c0 + j); });
+      for (let i = 0; i < h; i++) {
+        const row = p.cells[i];
+        w = Math.max(w, Math.min(row.length, g.cols - c0));
+        for (let j = 0; j < row.length && c0 + j < g.cols; j++) if (row[j]) sh.game.onPaste(r0 + i, c0 + j, row[j]);
+        if ((p.rowHeights[i] ?? 0) > 22) sh.game.setRowHeight(r0 + i, c0, p.rowHeights[i]);
+      }
+      p.colWidths.forEach((cw, j) => { if (cw && j < w) g.setColWidth(c0 + j, Math.round(cw)); });
+      editing = false;
+      sh.end = h > 1 || w > 1 ? { r: r0 + h - 1, c: c0 + Math.max(w, 1) - 1 } : null;
+      fit();
+      refresh();
+      paintRange();
+      input.select();
+    }, on);
 
     document.addEventListener('keydown', (e) => {
       setPaletteOpen(false);
@@ -133,7 +291,42 @@ export default function Workbook() {
       if (e.target === docNameRef.current) return;
       const sh = cur();
       if (e.target === input && sh.game.formulaInput) return; // 입력줄이 직접 처리
+      if (sh.game.editable && (e.metaKey || e.ctrlKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' || k === 'y') {
+          e.preventDefault(); // 입력줄 자체의 되돌리기 대신 시트 단위로
+          if (k === 'y' || e.shiftKey) redo(); else undo();
+          return;
+        }
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.shiftKey && MOVES[e.key] && !(sh.game.editable && editing)) {
+        e.preventDefault();
+        const p = sh.end ?? sh.sel;
+        extend(p.r + MOVES[e.key][0], p.c + MOVES[e.key][1]);
+        return;
+      }
+      if (sh.game.editable) {
+        if (e.isComposing) return; // 한글 조합 중
+        if (e.target !== input) { input.focus({ preventScroll: true }); input.select(); }
+        if (sh.end && !editing && (e.key === 'Backspace' || e.key === 'Delete')) {
+          // 범위를 잡고 지우면 범위 전체를 비운다
+          e.preventDefault();
+          const [r1, c1, r2, c2] = bounds(sh);
+          const st = begin();
+          for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) { touch(st, r, c); sh.game.onEdit(r, c, ''); }
+          input.value = '';
+          paintRange();
+          return;
+        }
+        const mv = e.key === 'Enter' ? [e.shiftKey ? -1 : 1, 0] : e.key === 'Tab' ? [0, e.shiftKey ? -1 : 1] : MOVES[e.key];
+        // 치는 중에는 ←→ 가 글자 사이를 움직이고, ↑↓·Enter·Tab 은 다음 칸으로
+        if (mv && !(editing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) {
+          e.preventDefault();
+          select(sh.sel.r + mv[0], sh.sel.c + mv[1]);
+        }
+        return;
+      }
       const mv = MOVES[e.key] || (e.key === 'Tab' ? [0, e.shiftKey ? -1 : 1] : null);
       if (mv) {
         e.preventDefault();
@@ -150,7 +343,18 @@ export default function Workbook() {
       const game = cur().game;
       if (game.formulaInput && e.key !== 'Escape') game.onFormulaKey?.(e);
     }, on);
-    input.addEventListener('input', () => cur().game.onFormulaInput?.(), on);
+    input.addEventListener('input', () => {
+      const sh = cur();
+      sh.game.onFormulaInput?.();
+      if (sh.game.editable) {
+        // 한 칸에서 이어 친 글자는 한 단계로 묶는다
+        if (!editing) touch(begin(), sh.sel.r, sh.sel.c);
+        editing = true;
+        sh.game.onEdit(sh.sel.r, sh.sel.c, input.value);
+        if (sh.end) paintRange();
+        else sum.textContent = NUM.test(input.value) ? '합계: ' + input.value : '';
+      }
+    }, on);
 
     // 브라우저 탭을 떠나면 시계를 멈춘다
     document.addEventListener('visibilitychange', () => {
@@ -239,8 +443,8 @@ export default function Workbook() {
 
       <div className="toolbar">
         <span className="tb-search"><Search size={15} strokeWidth={2} />메뉴</span>
-        <span className="tb"><Undo2 {...IC} /></span>
-        <span className="tb"><Redo2 {...IC} /></span>
+        <span className="tb" title="실행취소" onMouseDown={(e) => { e.preventDefault(); undoRef.current(); }}><Undo2 {...IC} /></span>
+        <span className="tb" title="재실행" onMouseDown={(e) => { e.preventDefault(); redoRef.current(); }}><Redo2 {...IC} /></span>
         <span className="tb"><Printer {...IC} /></span>
         <span className="tb"><PaintRoller {...IC} /></span>
         <span className="tb">100%<i className="caret" /></span>
@@ -307,6 +511,10 @@ export default function Workbook() {
       <div className="help" hidden={!helpOpen}>
         <h4>단축키</h4>
         <p><kbd>Esc</kbd> 보스 키 — 「요약」 시트 ↔ 하던 게임</p>
+        <p><b>요약</b> 아무 칸이나 골라 그냥 입력 · <kbd>Enter</kbd>·방향키로 다음 칸</p>
+        <p>드래그 또는 <kbd>Shift</kbd>+클릭·방향키 = 범위 선택 (오른쪽 아래에 합계·평균·개수) · 복사하면 표로 붙음</p>
+        <p><b>요약</b>에 구글 시트·엑셀에서 복사한 표를 붙여넣으면 서식(색·굵기·정렬·테두리·열 너비)까지 따라옴</p>
+        <p><b>요약</b>에서 <kbd>Ctrl/⌘+Z</kbd> 되돌리기 · <kbd>Ctrl/⌘+Shift+Z</kbd> 다시 실행</p>
         <p>왼쪽 위 문서 아이콘 = 테마색 바꾸기</p>
         <p>
           <b>매출집계</b> 지뢰찾기<br />
