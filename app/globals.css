@@ -50,7 +50,6 @@ body {
 .namebox { width: 90px; height: 100%; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid #e1e4e8; color: #30363d; }
 .fx { height: 100%; display: flex; align-items: center; padding: 0 10px; border-right: 1px solid #e1e4e8; color: #8b949e; font: italic 13px Georgia, serif; }
 #formula { flex: 1; height: 100%; border: 0; outline: 0; padding: 0 8px; background: #fff; color: #1f2328; font: 13px/1 Consolas, "SF Mono", Menlo, monospace; }
-#formula.wrong { color: #c62828; background: #fff5f5; }
 
 /* 시트 */
 #sheets { flex: 1; position: relative; overflow: hidden; background: #fff; }
@@ -73,6 +72,8 @@ td.muted, .muted { color: #8b949e; }
 td.link { color: #2f5fa3; text-decoration: underline; cursor: pointer; }
 td.link.on { color: var(--accent-ink); font-weight: 700; text-decoration: none; background: var(--accent-soft); }
 td.st { color: #57606a; }
+td.st-win { color: #188038; font-weight: 700; white-space: nowrap; }
+td.st-lose { color: #c62828; font-weight: 700; white-space: nowrap; }
 td.link.alert { color: #fff; background: #c62828; font-weight: 700; text-decoration: none; }
 td.hdr { background: #f0f2f5; font-weight: 600; border-bottom-color: #b8bec7; }
 td.tot { background: #f6f8fa; font-weight: 700; }
@@ -84,10 +85,13 @@ td.ms-h, td.ms-o { text-align: right; padding: 0 5px; }
 td.ms-h { background: #f4f6f9; }
 td.ms-err { padding: 0 3px; font-size: 11px; color: #57606a; }
 td.ms-err.wrong { text-decoration: line-through; }
-td.ms-win { color: #188038; font-weight: 700; white-space: nowrap; }
-td.ms-lose { color: #c62828; font-weight: 700; white-space: nowrap; }
 td.ms-time { padding: 0 1px; } /* 40px 칸에 MM:SS 가 잘리지 않게 */
 td.ms-long { font-size: 10px; letter-spacing: -0.5px; } /* HH:MM:SS 도 같은 칸에 */
+/* 오목(근태현황): O = 출근, X = 결근 */
+td.om { text-align: center; padding: 0; }
+td.om-x { color: #b42318; }
+td.om-last { background: var(--accent-soft); }
+td.om-win { background: #e6f4ea; font-weight: 700; }
 td.ms-boom { background: #fde2e1; color: #b42318; }
 td.ov { overflow: visible; position: relative; } /* 옆 칸 배경 위로 글자가 넘쳐 보이게 */
 
@@ -97,11 +101,6 @@ td.input { color: #1f4fbf; }
 td.same { background: var(--accent-soft); }
 td.memo { text-align: left; padding: 0 3px; font-size: 10px; color: #6b7280; }
 td.memo.tiny { padding: 0 2px; font-size: 9px; letter-spacing: -0.7px; }
-
-/* 수식 타자 */
-td.target { background: #fffbe6; font-weight: 600; font-family: Consolas, "SF Mono", Menlo, monospace; }
-td.mono { font-family: Consolas, "SF Mono", Menlo, monospace; }
-td.ok { color: #1a7f37; }
 
 /* 시트 탭 */
 .tabs { display: flex; align-items: stretch; gap: 4px; height: 36px; padding: 0 8px 0 40px; background: #f3f4f6; border-top: 1px solid #dcdfe4; }
