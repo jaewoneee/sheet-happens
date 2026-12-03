@@ -14,13 +14,15 @@ import { report } from '@/lib/games/report';
 import { mines } from '@/lib/games/mines';
 import { sudoku } from '@/lib/games/sudoku';
 import { omok } from '@/lib/games/omok';
+import { typing } from '@/lib/games/typing';
 
-type SheetId = 'report' | 'mines' | 'sudoku' | 'omok';
+type SheetId = 'report' | 'mines' | 'sudoku' | 'omok' | 'typing';
 const SHEETS: { id: SheetId; name: string; make: (api: { input: HTMLInputElement }) => any }[] = [
   { id: 'report', name: '요약', make: report },
   { id: 'mines', name: '매출집계', make: mines },
   { id: 'sudoku', name: '재고현황', make: sudoku },
   { id: 'omok', name: '근태현황', make: omok },
+  { id: 'typing', name: '문구검수', make: typing },
 ];
 
 const THEMES = ['#4a6fa5', '#217346', '#0f9d58', '#0e7490', '#5b5fc7', '#7b4fa3', '#b7472a', '#c2410c', '#b8860b', '#57606a'];
@@ -64,7 +66,7 @@ export default function Workbook() {
       const sh = cur();
       const td = sh.game.grid.cell(sh.sel.r, sh.sel.c);
       nameBox.textContent = Q4.ref(sh.sel.r, sh.sel.c);
-      input.value = td.dataset.f ?? td.textContent;
+      if (!sh.game.formulaInput) input.value = td.dataset.f ?? td.textContent;
       const t = td.textContent;
       sum.textContent = NUM.test(t) ? '합계: ' + t : '';
       if (sh.end) paintRange();
@@ -193,8 +195,12 @@ export default function Workbook() {
       setActive(id);
       const sh = cur();
       sh.game.grid.el.hidden = false;
-      input.readOnly = !sh.game.editable;
-      input.blur();
+      input.readOnly = !(sh.game.formulaInput || sh.game.editable);
+      input.placeholder = sh.game.placeholder || '';
+      input.classList.remove('wrong');
+      // 타자 시트는 입력줄에 바로 친다
+      if (sh.game.formulaInput) { input.value = ''; input.focus(); }
+      else input.blur();
       fit();
       select(sh.sel.r, sh.sel.c);
       sh.game.onShow?.();
@@ -287,6 +293,7 @@ export default function Workbook() {
       }
       if (e.target === docNameRef.current) return;
       const sh = cur();
+      if (e.target === input && sh.game.formulaInput) return; // 입력줄이 직접 처리
       if (sh.game.editable && (e.metaKey || e.ctrlKey) && !e.altKey) {
         const k = e.key.toLowerCase();
         if (k === 'z' || k === 'y') {
@@ -335,8 +342,13 @@ export default function Workbook() {
       }
     }, on);
 
+    input.addEventListener('keydown', (e) => {
+      const game = cur().game;
+      if (game.formulaInput && e.key !== 'Escape') game.onFormulaKey?.(e);
+    }, on);
     input.addEventListener('input', () => {
       const sh = cur();
+      sh.game.onFormulaInput?.();
       if (sh.game.editable) {
         // 한 칸에서 이어 친 글자는 한 단계로 묶는다
         if (!editing) touch(begin(), sh.sel.r, sh.sel.c);
@@ -520,6 +532,10 @@ export default function Workbook() {
         <p>
           <b>근태현황</b> 오목 (나 = O, 상대 = X)<br />
           칸 클릭 또는 <kbd>Enter</kbd> 로 두기 · <kbd>U</kbd> 또는 F1 「무르기」 · <kbd>R</kbd> 또는 E1 「새 게임」
+        </p>
+        <p>
+          <b>문구검수</b> 60초 타자<br />
+          B1~E1 에서 문구 세트(수식·경제·사회·명언) 선택 · 입력줄에서 <kbd>Enter</kbd> 로 시작·제출 (한/영 확인)
         </p>
         <p className="muted">도움말을 다시 누르면 닫힙니다.</p>
       </div>

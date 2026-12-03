@@ -92,6 +92,12 @@ td.om { text-align: center; padding: 0; }
 td.om-x { color: #b42318; }
 td.om-last { background: var(--accent-soft); }
 td.om-win { background: #e6f4ea; font-weight: 700; }
+/* 타자(문구검수) */
+#formula.wrong { color: #c62828; background: #fff5f5; }
+td.target { background: #fffbe6; font-weight: 600; }
+td.mono { font-family: Consolas, "SF Mono", Menlo, monospace; }
+td.ok { color: #1a7f37; }
+td.bad { color: #c62828; }
 td.ms-boom { background: #fde2e1; color: #b42318; }
 td.ov { overflow: visible; position: relative; } /* 옆 칸 배경 위로 글자가 넘쳐 보이게 */
 
