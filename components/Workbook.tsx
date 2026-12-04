@@ -33,6 +33,7 @@ export default function Workbook() {
   const [active, setActive] = useState<SheetId>('mines');
   const [helpOpen, setHelpOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pad, setPad] = useState<[string, string][]>([]); // 터치 화면용 버튼 줄 (게임이 정한다)
   const [theme, setTheme] = useState(THEMES[0]);
   const [avatar, setAvatar] = useState('J');
 
@@ -44,6 +45,7 @@ export default function Workbook() {
   const paletteRef = useRef<HTMLDivElement>(null);
   const docIconRef = useRef<SVGSVGElement>(null);
   const showRef = useRef<(id: SheetId) => void>(() => {});
+  const padRef = useRef<(key: string) => void>(() => {});
   const undoRef = useRef(() => {});
   const redoRef = useRef(() => {});
 
@@ -56,6 +58,8 @@ export default function Workbook() {
     const NUM = /^[-+]?[\d,]+(\.\d+)?%?$/;
     const fmt = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
     let drag = false;
+    const coarse = matchMedia('(pointer: coarse)').matches; // 손가락으로 쓰는 화면
+    let pressedAt = 0; // 길게 누르기가 처리된 시각 (뒤따라오는 탭을 버리려고)
     let current: SheetId | null = null, lastGame: SheetId = 'mines';
     let editing = false; // 자유 입력 시트: 칸을 고른 뒤 글자를 치기 시작했는지
     const cur = () => sheets[current!];
@@ -118,6 +122,7 @@ export default function Workbook() {
       r = Math.max(0, Math.min(g.rows - 1, r));
       c = Math.max(0, Math.min(g.cols - 1, c));
       g.cell(sh.sel.r, sh.sel.c).classList.remove('sel');
+      const same = sh.sel.r === r && sh.sel.c === c;
       sh.sel = { r, c };
       sh.end = null;
       const td = g.cell(r, c);
@@ -128,9 +133,10 @@ export default function Workbook() {
       refresh();
       editing = false;
       if (sh.game.editable) {
-        // 자유 입력 시트: 입력줄에 포커스를 두고 전체 선택 → 바로 치면 그 칸 내용이 바뀐다
-        input.focus({ preventScroll: true });
-        input.select();
+        // 자유 입력 시트: 입력줄에 포커스를 두고 전체 선택 → 바로 치면 그 칸 내용이 바뀐다.
+        // 터치 화면에서는 탭할 때마다 자판이 올라오지 않게, 같은 칸을 한 번 더 눌렀을 때만 연다
+        if (!coarse || same) { input.focus({ preventScroll: true }); input.select(); }
+        else input.blur();
       }
     }
 
@@ -195,6 +201,7 @@ export default function Workbook() {
       setActive(id);
       const sh = cur();
       sh.game.grid.el.hidden = false;
+      setPad(sh.game.pad ?? []);
       input.readOnly = !(sh.game.formulaInput || sh.game.editable);
       input.placeholder = sh.game.placeholder || '';
       input.classList.remove('wrong');
@@ -206,6 +213,10 @@ export default function Workbook() {
       sh.game.onShow?.();
     }
     showRef.current = show;
+    padRef.current = (key) => {
+      const sh = cur();
+      if (sh.game.onKey?.({ key, preventDefault() {} }, sh.sel.r, sh.sel.c)) refresh();
+    };
 
     for (const { id, make } of SHEETS) {
       const game = make({ input });
@@ -221,6 +232,7 @@ export default function Workbook() {
         const td = (e.target as HTMLElement).closest('td');
         if (!td) return;
         e.preventDefault(); // 입력줄 포커스 유지 · 드래그 선택 방지
+        if (Date.now() - pressedAt < 700) return; // 방금 길게 누르기로 처리한 터치
         const r = +td.dataset.r!, c = +td.dataset.c!;
         drag = e.button === 0;
         if (e.shiftKey && e.button === 0) return extend(r, c);
@@ -235,6 +247,23 @@ export default function Workbook() {
         if (td) extend(+td.dataset.r!, +td.dataset.c!);
       }, on);
       el.addEventListener('contextmenu', (e) => e.preventDefault(), on);
+      // 터치: 길게 누르기 = 우클릭 (지뢰찾기 깃발 등). 손가락이 움직이면 스크롤로 보고 취소
+      let press: ReturnType<typeof setTimeout> | undefined;
+      const cancel = () => clearTimeout(press);
+      el.addEventListener('touchstart', (e) => {
+        cancel();
+        const td = (e.target as HTMLElement).closest('td');
+        if (!td || e.touches.length > 1) return;
+        press = setTimeout(() => {
+          pressedAt = Date.now();
+          const r = +td.dataset.r!, c = +td.dataset.c!;
+          select(r, c);
+          game.onContext?.(r, c, e);
+          refresh();
+          navigator.vibrate?.(10);
+        }, 450);
+      }, { ...on, passive: true });
+      for (const ev of ['touchmove', 'touchend', 'touchcancel']) el.addEventListener(ev, cancel, { ...on, passive: true });
     }
     window.addEventListener('mouseup', () => (drag = false), on);
 
@@ -436,7 +465,7 @@ export default function Workbook() {
           </div>
           <nav className="menu">
             {['파일', '수정', '보기', '삽입', '서식', '데이터', '도구'].map((m) => <span key={m}>{m}</span>)}
-            <span onClick={() => setHelpOpen((o) => !o)}>도움말</span>
+            <span className="help-btn" onClick={() => setHelpOpen((o) => !o)}>도움말</span>
           </nav>
         </div>
         <div className="top-right">
@@ -492,6 +521,14 @@ export default function Workbook() {
 
       <main ref={mainRef} id="sheets" />
 
+      {pad.length > 0 && (
+        <div className="pad">
+          {pad.map(([label, key]) => (
+            <button key={key} tabIndex={-1} className={label.length > 1 ? 'sm' : undefined} onPointerDown={(e) => { e.preventDefault(); padRef.current(key); }}>{label}</button>
+          ))}
+        </div>
+      )}
+
       <footer className="tabs">
         <button tabIndex={-1}><Plus size={18} strokeWidth={2} /></button>
         <button tabIndex={-1}><Menu size={18} strokeWidth={2} /></button>
@@ -537,6 +574,7 @@ export default function Workbook() {
           <b>문구검수</b> 60초 타자<br />
           B1~E1 에서 문구 세트(수식·경제·사회·명언) 선택 · 입력줄에서 <kbd>Enter</kbd> 로 시작·제출 (한/영 확인)
         </p>
+        <p><b>모바일</b> 길게 누르기 = 우클릭(깃발) · 숫자는 아래 버튼 줄 · 요약은 같은 칸을 한 번 더 눌러 입력 · 보스 키는 「요약」 탭</p>
         <p className="muted">도움말을 다시 누르면 닫힙니다.</p>
       </div>
     </>

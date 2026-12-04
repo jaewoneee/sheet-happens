@@ -124,3 +124,46 @@ td.memo.tiny { padding: 0 2px; font-size: 9px; letter-spacing: -0.7px; }
 .help h4 { margin: 0 0 6px; font-size: 13px; }
 .help p { margin: 0 0 8px; }
 .help kbd { padding: 0 4px; border: 1px solid #d0d7de; border-radius: 3px; background: #f6f8fa; font: 11px Consolas, Menlo, monospace; }
+
+/* 터치 화면용 버튼 줄 (숫자·깃발 등). 마우스 화면에서는 숨긴다 */
+.pad { display: none; gap: 4px; padding: 6px; background: #f3f4f6; border-top: 1px solid #dcdfe4; }
+/* 버튼 11개가 좁은 화면 한 줄에 들어가게 똑같이 나눠 갖는다 */
+.pad button { flex: 1 1 0; min-width: 0; height: 40px; padding: 0; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; color: #1f2328; font: inherit; font-size: 16px; }
+.pad button.sm { font-size: 12px; }
+.pad button:active { background: var(--accent-soft); }
+
+/* ── 모바일 ─────────────────────────────── */
+/* 손가락으로 쓰는 화면: 칸을 키우고, 두 번 탭 확대·길게 눌렀을 때 뜨는 메뉴를 막는다 */
+@media (pointer: coarse) {
+  body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  .pad { display: flex; }
+  .grid th, .grid td { height: 30px; }
+  .grid td { font-size: 14px; }
+  td.ms-err { font-size: 11px; }
+  td.memo { font-size: 10px; }
+  td.memo.tiny { font-size: 9px; }
+  /* 16px 보다 작은 입력칸은 아이폰이 화면을 확대한다 */
+  #formula, .doc-title input { font-size: 16px; }
+  .tb:hover, .menu span:hover, .tabs button:hover { background: none; }
+}
+/* 좁은 화면: 줄바꿈 대신 옆으로 밀어 본다 */
+@media (max-width: 700px) {
+  html, body { height: 100dvh; }
+  .top { padding: 6px 8px 2px; gap: 8px; }
+  .doc-meta { min-width: 0; flex: 1; }
+  .doc-title { font-size: 15px; }
+  .doc-title input { min-width: 0; max-width: 60vw; }
+  .menu, .toolbar, #tabList { overflow-x: auto; scrollbar-width: none; }
+  .menu::-webkit-scrollbar, .toolbar::-webkit-scrollbar, #tabList::-webkit-scrollbar { display: none; }
+  .menu span, .tb, .tb-search, .sep, #tabList button { flex: none; white-space: nowrap; }
+  .menu .help-btn { order: -1; } /* 옆으로 밀려 안 보이지 않게 맨 앞으로 */
+  .toolbar { margin: 4px 8px 6px; }
+  .namebox { width: 64px; }
+  .tabs { padding: 0 4px; gap: 0; }
+  .tabs > button { flex: none; }
+  #tabList { flex: 1; min-width: 0; margin-left: 2px; }
+  #tabList button { padding: 0 10px; }
+  #tabList button::after { margin-left: 8px; }
+  .status-sum { display: none; }
+  .help { left: 8px; right: 8px; top: 56px; width: auto; max-height: calc(100dvh - 120px); overflow: auto; }
+}
